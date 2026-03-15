@@ -69,6 +69,10 @@ class WaveformExtractor(
     /** Flag to prevent submitting multiple results */
     private var isReplySubmitted = false
 
+    /** Flag to ensure stop() is only executed once, even if called from multiple threads */
+    @Volatile
+    private var isStopped = false
+
     /**
      * Retrieves the audio format from the given media file
      *
@@ -402,9 +406,19 @@ class WaveformExtractor(
      * 3. Signals completion via the countdown latch
      */
     fun stop() {
-        decoder?.stop()
+        synchronized(this) {
+            if (isStopped) return
+            isStopped = true
+        }
+        try {
+            decoder?.stop()
+        } catch (e: Exception) {
+            // codec may already be in an invalid state
+        }
         decoder?.release()
         extractor?.release()
+        decoder = null
+        extractor = null
         finishCount.countDown()
     }
 }
