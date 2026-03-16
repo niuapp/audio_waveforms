@@ -4,6 +4,7 @@ import com.simform.audio_waveforms.Constants
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InterruptedIOException
 import java.io.RandomAccessFile
 
 /**
@@ -68,9 +69,18 @@ class WavEncoder(
      * @param pcmData Array of PCM audio samples to write to the file
      */
     fun writePcmData(pcmData: ByteArray) {
-        if (!isWriting) return
-        outputStream.write(pcmData)
-        totalAudioLen += pcmData.size
+        synchronized(this) {
+            if (!isWriting) return
+            try {
+                // Clear the interrupt flag before writing — audioRecord.stop() may leave
+                // the thread interrupted, causing InterruptedIOException on write().
+                Thread.interrupted()
+                outputStream.write(pcmData)
+                totalAudioLen += pcmData.size
+            } catch (e: InterruptedIOException) {
+                // Recording was stopped mid-write; discard this chunk silently.
+            }
+        }
     }
 
     /**
@@ -84,8 +94,11 @@ class WavEncoder(
      * @param result Flutter result callback to report success or errors
      */
     fun stop(result: MethodChannel.Result) {
-        try {
+        // Acquire the lock to ensure no writePcmData() is in progress before closing
+        synchronized(this) {
             isWriting = false
+        }
+        try {
             outputStream.close()
             updateWavHeader()
         } catch (e: Exception) {
