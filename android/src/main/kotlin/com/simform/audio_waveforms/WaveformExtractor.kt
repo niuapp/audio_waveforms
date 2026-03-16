@@ -6,6 +6,8 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import io.flutter.plugin.common.MethodChannel
 import java.nio.ByteBuffer
@@ -236,7 +238,9 @@ class WaveformExtractor(
                             updateProgress()
                             val rms = sqrt(sampleSum / perSamplePoints).toFloat()
                             sendProgress(rms)
-                            stop()
+                            // Must NOT call stop() directly from a MediaCodec callback —
+                            // Android throws IllegalStateException. Post to main thread instead.
+                            Handler(Looper.getMainLooper()).post { stop() }
                         }
                     }
 
@@ -281,7 +285,8 @@ class WaveformExtractor(
 
             // Discard redundant values and release resources
             if (progress > 1.0F) {
-                stop()
+                // Post to main thread — must not call stop() from within a codec callback
+                Handler(Looper.getMainLooper()).post { stop() }
                 return
             }
             val rms = sqrt(sampleSum / perSamplePoints).toFloat()

@@ -197,7 +197,11 @@ class AudioWaveformsPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
             Constants.STOP_EXTRACTION -> {
                 val key = call.argument(Constants.playerKey) as String?
                 key?.let {
-                    extractors[it]?.stop()
+                    try {
+                        extractors[it]?.stop()
+                    } catch (e: Exception) {
+                        Log.e(Constants.LOG_TAG, "Error stopping extractor: ${e.message}")
+                    }
                     result.success(true)
                 } ?: result.error(Constants.LOG_TAG, "Waveform key can't be null", "")
             }
