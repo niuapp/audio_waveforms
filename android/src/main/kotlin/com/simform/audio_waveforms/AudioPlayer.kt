@@ -43,11 +43,15 @@ class AudioPlayer(
             player = ExoPlayer.Builder(appContext).build()
             player?.setMediaItem(mediaItem)
             player?.prepare()
+            var resultSubmitted = false
             playerListener = object : Player.Listener {
 
                 override fun onPlayerError(error: PlaybackException) {
                     super.onPlayerError(error)
-                    result.error(Constants.LOG_TAG, error.message, "Unable to load media source.")
+                    if (!resultSubmitted) {
+                        resultSubmitted = true
+                        result.error(Constants.LOG_TAG, error.message, "Unable to load media source.")
+                    }
                 }
 
                 override fun onPlayerStateChanged(isReady: Boolean, state: Int) {
@@ -55,7 +59,10 @@ class AudioPlayer(
                         if (state == Player.STATE_READY) {
                             player?.volume = volume ?: 1F
                             isPlayerPrepared = true
-                            result.success(true)
+                            if (!resultSubmitted) {
+                                resultSubmitted = true
+                                result.success(true)
+                            }
                         }
                     }
                     if (state == Player.STATE_ENDED) {
